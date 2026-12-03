@@ -2,7 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 
 
 public class AutodeskCharacterManager : MonoBehaviour
@@ -196,10 +198,12 @@ public class AutodeskCharacterManager : MonoBehaviour
     {
         materialsFolderPath = "Assets / Models / Characters / " + characterName + "Materials";
 
+#if UNITY_EDITOR
         if (!AssetDatabase.IsValidFolder(materialsFolderPath))
         {
             AssetDatabase.CreateFolder(("Assets / Models / Characters / " + characterName), "Materials");
         }
+#endif
     }
 
 
@@ -278,7 +282,8 @@ public class AutodeskCharacterManager : MonoBehaviour
         }
 
 
-        // add the material to the folder assets 
+        // add the material to the folder assets
+#if UNITY_EDITOR
         if (!AssetDatabase.IsValidFolder("Assets/Models/Characters/" + characterName))
         {
             AssetDatabase.CreateFolder("Assets/Models/Characters", characterName);
@@ -286,6 +291,7 @@ public class AutodeskCharacterManager : MonoBehaviour
         }
         AssetDatabase.CreateAsset(leftEyeMat, "Assets/Models/Characters/" + characterName + "/Materials/M_" + characterName + "_leftEye.mat");
         AssetDatabase.CreateAsset(rightEyeMat, "Assets/Models/Characters/" + characterName + "/Materials/M_" + characterName + "_rightEye.mat");
+#endif
 
 
         // assign new eyes material to the new character 
@@ -365,10 +371,12 @@ public class AutodeskCharacterManager : MonoBehaviour
         else Debug.Log("No gland or teeth children ");
 
 
-        // add the material to the folder assets 
+        // add the material to the folder assets
+#if UNITY_EDITOR
         AssetDatabase.CreateAsset(bodyMat, "Assets/Models/Characters/" + characterName + "/Materials/M_" + characterName + "_body.mat");
         AssetDatabase.CreateAsset(pantsMat, "Assets/Models/Characters/" + characterName + "/Materials/M_" + characterName + "_pants.mat");
         AssetDatabase.CreateAsset(shirtMat, "Assets/Models/Characters/" + characterName + "/Materials/M_" + characterName + "_shirt.mat");
+#endif
 
     }
 
@@ -487,10 +495,12 @@ public class AutodeskCharacterManager : MonoBehaviour
 
     public void createNewPrefab()
     {
+#if UNITY_EDITOR
         if (generatedCharacter != null)
             PrefabUtility.SaveAsPrefabAssetAndConnect(generatedCharacter, "Assets/Prefabs/Characters/" + characterName + ".prefab", InteractionMode.UserAction);
         else
             Debug.LogError("Create charater first");
+#endif
     }
 
 
@@ -499,6 +509,7 @@ public class AutodeskCharacterManager : MonoBehaviour
 
     #region CustomEditor
 
+#if UNITY_EDITOR
     [CustomEditor(typeof(AutodeskCharacterManager))]
     public class CustomInspector : Editor
     {
@@ -557,6 +568,7 @@ public class AutodeskCharacterManager : MonoBehaviour
 
         }
     }
+#endif
 
     #endregion
 }

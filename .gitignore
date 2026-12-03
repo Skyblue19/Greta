@@ -72,3 +72,5 @@ crashlytics-build.properties
 
 # Heavy 3D Models with Blendshapes
 /[Aa]ssets/[Bb]lendShapeModels/*
+# Local editor settings
+.vscode/
