@@ -74,3 +74,7 @@ crashlytics-build.properties
 /[Aa]ssets/[Bb]lendShapeModels/*
 # Local editor settings
 .vscode/
+
+# Licensed Character Creator 5 models (never commit)
+/[Aa]ssets/CharacterCreator5BlendshapesModels/
+/[Aa]ssets/CharacterCreator5BlendshapesModels.meta
