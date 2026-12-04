@@ -636,7 +636,9 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         map(typesUsed, "RightForeArm", JointType.r_elbow);
         map(typesUsed, "RightHand", "RightForeArmRoll", JointType.r_wrist, 0.75, true);
 
-        map(typesUsed, "RightHandThumb1", JointType.r_thumb1, CC5Model);
+        // Same mapping as the classic characters: the CC5 rest pose is now aligned on theirs (alignToReferenceRestPose),
+        // so the old CC5-only inversion of the Z axis would turn the right thumb outwards.
+        map(typesUsed, "RightHandThumb1", JointType.r_thumb1);
         map(typesUsed, "RightHandThumb2", JointType.r_thumb2);
         map(typesUsed, "RightHandThumb3", JointType.r_thumb3);
 
