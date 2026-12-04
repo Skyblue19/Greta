@@ -1,4 +1,4 @@
-﻿using animationparameters;
+using animationparameters;
 using audioElements;
 using autodeskcharacter;
 using BlendShapes;
@@ -509,6 +509,77 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         {
             correctBone("RightArm", Quaternion.Euler(0f, 15f, -15f));
             correctBone("LeftArm",  Quaternion.Euler(0f, -15f,  15f));
+            alignHandsToRestPose();
+        }
+    }
+
+    // Greta's BAP rest pose. BapMapper adds every gesture on top of the rest pose captured at startup, so the
+    // CC5 rest pose must match the one of the classic (Autodesk) characters, or the offset shows in every gesture.
+    // Reference directions measured on Camille at rest (BapPoseComparer), in the character's root space, left side
+    // (x is mirrored for the right side): upper arm, forearm, hand (wrist to middle finger), palm width (pinky to
+    // index knuckle) and thumb (first to last thumb joint).
+    private static readonly Vector3 restUpperArm = new Vector3(-0.04f, -0.99f, -0.12f);
+    private static readonly Vector3 restForeArm  = new Vector3( 0.03f, -1.00f,  0.02f);
+    private static readonly Vector3 restHand     = new Vector3(-0.22f, -0.96f,  0.19f);
+    private static readonly Vector3 restAcross   = new Vector3(-0.04f, -0.03f,  1.00f);
+    private static readonly Vector3 restThumb    = new Vector3( 0.06f, -0.17f,  0.98f);
+
+    private Vector3 restDirection(Vector3 leftDir, bool right)
+    {
+        if (right) leftDir.x = -leftDir.x;
+        return transform.TransformDirection(leftDir.normalized);
+    }
+
+    private static float aim(Transform bone, Vector3 from, Vector3 to)
+    {
+        float angle = Vector3.Angle(from, to);
+        bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
+        return angle;
+    }
+
+    private void alignHandsToRestPose()
+    {
+        foreach (string side in new[] { "Left", "Right" })
+        {
+            bool right = side == "Right";
+            Transform arm = getBone(side + "Arm");
+            Transform foreArm = getBone(side + "ForeArm");
+            Transform hand = getBone(side + "Hand");
+            Transform index = getBone(side + "HandIndex1");
+            Transform middle = getBone(side + "HandMiddle1");
+            Transform pinky = getBone(side + "HandPinky1");
+            if (arm == null || foreArm == null || hand == null || index == null || middle == null || pinky == null)
+                continue;
+
+            // Upper arm and forearm directions.
+            float upper = aim(arm, foreArm.position - arm.position, restDirection(restUpperArm, right));
+            float lower = aim(foreArm, hand.position - foreArm.position, restDirection(restForeArm, right));
+
+            // Twist the whole arm around its long axis so the palm faces the same way as the reference,
+            // which keeps the wrist skinning untwisted.
+            Vector3 axis = (hand.position - arm.position).normalized;
+            Vector3 across = Vector3.ProjectOnPlane(index.position - pinky.position, axis);
+            float twist = Vector3.SignedAngle(across, Vector3.ProjectOnPlane(restDirection(restAcross, right), axis), axis);
+            arm.rotation = Quaternion.AngleAxis(twist, axis) * arm.rotation;
+            aim(foreArm, hand.position - foreArm.position, restDirection(restForeArm, right));
+
+            // Hand: direction, then the remaining roll around it.
+            float wrist = aim(hand, middle.position - hand.position, restDirection(restHand, right));
+            Vector3 along = (middle.position - hand.position).normalized;
+            float roll = Vector3.SignedAngle(Vector3.ProjectOnPlane(index.position - pinky.position, along),
+                                             Vector3.ProjectOnPlane(restDirection(restAcross, right), along), along);
+            hand.rotation = Quaternion.AngleAxis(roll, along) * hand.rotation;
+
+            // Thumb.
+            Transform thumb1 = getBone(side + "HandThumb1");
+            Transform thumb3 = getBone(side + "HandThumb3");
+            float thumb = 0f;
+            if (thumb1 != null && thumb3 != null)
+                thumb = aim(thumb1, thumb3.position - thumb1.position, restDirection(restThumb, right));
+
+            Debug.Log("[CC5 rest pose] " + side + ": upper arm " + upper.ToString("F1") + ", forearm " + lower.ToString("F1")
+                + ", arm twist " + twist.ToString("F1") + ", hand " + wrist.ToString("F1") + ", hand roll " + roll.ToString("F1")
+                + ", thumb " + thumb.ToString("F1") + " deg");
         }
     }
 
@@ -663,7 +734,7 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         }
         else // 3 DOF
         {
-            if (twistBoneName != null && hasBone(twistBoneName))
+            if (twistBoneName != null && hasBone(twistBoneName) && twistInChain(getBone(boneName), getBone(twistBoneName), before))
             {
                 if (before)
                     bapMappers.Add(new autodeskcharacter.bapmapper.YawTwistBeforeMapper(getBone(boneName), getBone(twistBoneName), types[0], dofs[0], types[1], dofs[1], types[2], dofs[2], twistFactor));
@@ -691,12 +762,30 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         List<Vector3> dofs  = new List<Vector3>(3) { new Vector3(1,0,0), new Vector3(0,-1,0), new Vector3(0,0,-1) };
         List<BAPType> types = new List<BAPType>(3) { shoulderJoint.rotationX, shoulderJoint.rotationY, shoulderJoint.rotationZ };
 
-        if (hasBone(twistBoneName))
+        if (hasBone(twistBoneName) && twistInChain(getBone(boneName), getBone(twistBoneName), false))
             bapMappers.Add(new autodeskcharacter.bapmapper.YawTwistAfterMapper(getBone(boneName), getBone(twistBoneName), types[0], dofs[0], types[1], dofs[1], types[2], dofs[2], twistFactor));
         else
             bapMappers.Add(new autodeskcharacter.bapmapper.ThreeDOF(getBone(boneName), types[0], dofs[0], types[1], dofs[1], types[2], dofs[2]));
 
         typesUsed.Add(shoulderJoint);
+    }
+
+    // The twist mappers move part of the axial rotation from a bone to its twist bone.
+    // That only works when the twist bone sits inside the chain (Autodesk: Arm -> ArmRoll -> ForeArm).
+    // CC5 twist bones are side branches (Upperarm -> Forearm, Upperarm -> UpperarmTwist01), so the
+    // removed twist would be lost by the forearm, hand and lower leg. In that case the main bone keeps
+    // the full rotation and the twist bones, being its children, simply follow it.
+    private bool twistInChain(Transform bone, Transform twistBone, bool before)
+    {
+        if (bone == null || twistBone == null) return false;
+        if (before) return bone != twistBone && bone.IsChildOf(twistBone);
+        if (boneNameMapping == null) return true;
+        foreach (string gretaName in boneNameMapping.Keys)
+        {
+            Transform t = getBone(gretaName);
+            if (t != null && t != twistBone && t.IsChildOf(twistBone)) return true;
+        }
+        return false;
     }
 
     private void correctBone(string boneName, Quaternion correction)
@@ -706,8 +795,14 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
             bone.localRotation = correction * bone.localRotation;
     }
 
+    // Optional: a classic (Autodesk) character that receives the same BAP frames, to compare gestures side by side.
+    [Tooltip("Optional classic character that replays the same BAP frames, for comparison")]
+    public GretaCharacterAnimator bapMirror;
+
     public void applyBapFrame(AnimationParametersFrame bapframe)
     {
+        if (bapMirror != null)
+            bapMirror.applyBapFrame(bapframe);
         bapframe = concatenator.concatenateJoints(bapframe);
         foreach (autodeskcharacter.bapmapper.BapMapper mapper in bapMappers)
             mapper.applyBap(bapframe);
