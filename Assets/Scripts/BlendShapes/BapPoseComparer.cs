@@ -1,30 +1,48 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
-// Debug tool: compares the arm and hand pose of a CC5 character with a classic character that replays
-// the same BAP frames (see BlendShapeGretaCharacterAnimator.bapMirror). Every direction is expressed in
-// each character's own root space, so the two characters can stand anywhere in the scene.
-// Angles (degrees) are written each frame to Logs/bap_compare.csv.
+// Debug tool: compares the pose of a CC5 character with a classic character that replays the same BAP frames
+// (see BlendShapeGretaCharacterAnimator.bapMirror). For every segment calibrated by RestPoseReference
+// (joint -> next joint), it measures the angle between the two characters, each in its own root space, so the
+// two characters can stand anywhere. Angles (degrees) are written each frame to Logs/bap_compare.csv.
 public class BapPoseComparer : MonoBehaviour
 {
     public BlendShapeGretaCharacterAnimator cc5;
     public GretaCharacterAnimator reference;
 
-    [Header("Current difference (degrees)")]
-    public float leftUpperArm, leftForeArm, leftHand, leftPalm, leftThumb;
-    public float rightUpperArm, rightForeArm, rightHand, rightPalm, rightThumb;
+    [Header("Current worst difference per body part (degrees)")]
+    public float spineAndHead, arms, hands, thumbs, fingers, legs;
 
-    [Header("Maximum since start (degrees)")]
-    public float maxUpperArm, maxForeArm, maxHand, maxPalm, maxThumb;
+    [Header("Worst difference since start (degrees)")]
+    public float maxSpineAndHead, maxArms, maxHands, maxThumbs, maxFingers, maxLegs;
+    public string worstSegment;
+    public float worstAngle;
 
+    private List<KeyValuePair<string, string>> pairs;
     private StreamWriter csv;
 
     void Start()
     {
+        Init();
+    }
+
+    public void Init()
+    {
+        if (cc5 == null || reference == null) return;
+        Dictionary<string, Vector3> joints = RestPoseReference.Load(RestPoseReference.FilePath);
+        pairs = new List<KeyValuePair<string, string>>();
+        foreach (RestPoseReference.Segment s in RestPoseReference.Segments(cc5.GretaBoneNames, cc5.getBone, joints))
+            foreach (string t in s.targets)
+                if (reference.getBone(s.bone) != null && reference.getBone(t) != null)
+                    pairs.Add(new KeyValuePair<string, string>(s.bone, t));
+
         Directory.CreateDirectory("Logs");
+        if (csv != null) csv.Close();
         csv = new StreamWriter("Logs/bap_compare.csv", false, Encoding.UTF8);
-        csv.WriteLine("time;side;upperArm;foreArm;hand;palm;thumb");
+        csv.WriteLine("time;" + string.Join(";", pairs.Select(p => p.Key + ">" + p.Value)));
     }
 
     void OnDestroy()
@@ -32,49 +50,41 @@ public class BapPoseComparer : MonoBehaviour
         if (csv != null) csv.Close();
     }
 
-    private delegate Transform BoneGetter(string gretaName);
-
     private static Vector3 Dir(Transform root, Transform from, Transform to)
     {
         return root.InverseTransformDirection(to.position - from.position).normalized;
     }
 
-    private static bool Measure(Transform root, BoneGetter bone, string side, Vector3[] dirs)
+    private static string Part(string bone)
     {
-        Transform arm = bone(side + "Arm"), fore = bone(side + "ForeArm"), hand = bone(side + "Hand");
-        Transform index = bone(side + "HandIndex1"), middle = bone(side + "HandMiddle1"), pinky = bone(side + "HandPinky1");
-        Transform thumb1 = bone(side + "HandThumb1"), thumb3 = bone(side + "HandThumb3");
-        if (arm == null || fore == null || hand == null || index == null || middle == null || pinky == null || thumb1 == null || thumb3 == null)
-            return false;
-        dirs[0] = Dir(root, arm, fore);
-        dirs[1] = Dir(root, fore, hand);
-        dirs[2] = Dir(root, hand, middle);
-        dirs[3] = Dir(root, pinky, index);
-        dirs[4] = Dir(root, thumb1, thumb3);
-        return true;
+        if (bone.Contains("Thumb")) return "thumbs";
+        if (bone.Contains("Hand") && bone != "LeftHand" && bone != "RightHand") return "fingers";
+        if (bone.EndsWith("Hand")) return "hands";
+        if (bone.Contains("Shoulder") || bone.Contains("Arm")) return "arms";
+        if (bone.Contains("Leg") || bone.Contains("Foot")) return "legs";
+        return "spineAndHead";
     }
 
     void LateUpdate()
     {
-        if (cc5 == null || reference == null) return;
-        StringBuilder line = new StringBuilder();
-        foreach (string side in new[] { "Left", "Right" })
+        if (cc5 == null || reference == null || pairs == null) return;
+        Dictionary<string, float> worst = new Dictionary<string, float>
+            { { "spineAndHead", 0 }, { "arms", 0 }, { "hands", 0 }, { "thumbs", 0 }, { "fingers", 0 }, { "legs", 0 } };
+        StringBuilder line = new StringBuilder(Time.time.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+        foreach (KeyValuePair<string, string> p in pairs)
         {
-            Vector3[] a = new Vector3[5], b = new Vector3[5];
-            if (!Measure(cc5.transform, cc5.getBone, side, a) || !Measure(reference.transform, reference.getBone, side, b))
-                continue;
-            float[] d = new float[5];
-            for (int i = 0; i < 5; i++) d[i] = Vector3.Angle(a[i], b[i]);
-
-            if (side == "Left") { leftUpperArm = d[0]; leftForeArm = d[1]; leftHand = d[2]; leftPalm = d[3]; leftThumb = d[4]; }
-            else { rightUpperArm = d[0]; rightForeArm = d[1]; rightHand = d[2]; rightPalm = d[3]; rightThumb = d[4]; }
-            maxUpperArm = Mathf.Max(maxUpperArm, d[0]); maxForeArm = Mathf.Max(maxForeArm, d[1]);
-            maxHand = Mathf.Max(maxHand, d[2]); maxPalm = Mathf.Max(maxPalm, d[3]); maxThumb = Mathf.Max(maxThumb, d[4]);
-
-            line.Append(Time.time.ToString("F2")).Append(';').Append(side);
-            foreach (float v in d) line.Append(';').Append(v.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
-            line.AppendLine();
+            float d = Vector3.Angle(Dir(cc5.transform, cc5.getBone(p.Key), cc5.getBone(p.Value)),
+                                    Dir(reference.transform, reference.getBone(p.Key), reference.getBone(p.Value)));
+            string part = Part(p.Key);
+            worst[part] = Mathf.Max(worst[part], d);
+            if (d > worstAngle) { worstAngle = d; worstSegment = p.Key + " > " + p.Value; }
+            line.Append(';').Append(d.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
         }
-        if (csv != null && line.Length > 0) csv.Write(line.ToString());
+        spineAndHead = worst["spineAndHead"]; arms = worst["arms"]; hands = worst["hands"];
+        thumbs = worst["thumbs"]; fingers = worst["fingers"]; legs = worst["legs"];
+        maxSpineAndHead = Mathf.Max(maxSpineAndHead, spineAndHead); maxArms = Mathf.Max(maxArms, arms);
+        maxHands = Mathf.Max(maxHands, hands); maxThumbs = Mathf.Max(maxThumbs, thumbs);
+        maxFingers = Mathf.Max(maxFingers, fingers); maxLegs = Mathf.Max(maxLegs, legs);
+        if (csv != null) csv.WriteLine(line.ToString());
     }
 }

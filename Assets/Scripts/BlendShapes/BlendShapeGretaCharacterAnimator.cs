@@ -68,6 +68,8 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
     public UnityEngine.Object boneMappingProfile;
 
     private Dictionary<string, string> boneNameMapping;
+    // Greta joint names this character maps to its own bones.
+    public IEnumerable<string> GretaBoneNames { get { return boneNameMapping != null ? boneNameMapping.Keys : (IEnumerable<string>)new string[0]; } }
 
     // Pre-computed blendshape mapping for applyFapFrame
     private struct BlendShapeEntry
@@ -509,27 +511,13 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         {
             correctBone("RightArm", Quaternion.Euler(0f, 15f, -15f));
             correctBone("LeftArm",  Quaternion.Euler(0f, -15f,  15f));
-            alignHandsToRestPose();
+            alignToReferenceRestPose();
         }
     }
 
-    // Greta's BAP rest pose. BapMapper adds every gesture on top of the rest pose captured at startup, so the
-    // CC5 rest pose must match the one of the classic (Autodesk) characters, or the offset shows in every gesture.
-    // Reference directions measured on Camille at rest (BapPoseComparer), in the character's root space, left side
-    // (x is mirrored for the right side): upper arm, forearm, hand (wrist to middle finger), palm width (pinky to
-    // index knuckle) and thumb (first to last thumb joint).
-    private static readonly Vector3 restUpperArm = new Vector3(-0.04f, -0.99f, -0.12f);
-    private static readonly Vector3 restForeArm  = new Vector3( 0.03f, -1.00f,  0.02f);
-    private static readonly Vector3 restHand     = new Vector3(-0.22f, -0.96f,  0.19f);
-    private static readonly Vector3 restAcross   = new Vector3(-0.04f, -0.03f,  1.00f);
-    private static readonly Vector3 restThumb    = new Vector3( 0.06f, -0.17f,  0.98f);
-
-    private Vector3 restDirection(Vector3 leftDir, bool right)
-    {
-        if (right) leftDir.x = -leftDir.x;
-        return transform.TransformDirection(leftDir.normalized);
-    }
-
+    // Greta's BAP rest pose: BapMapper adds every gesture on top of the rest pose captured at startup, so a CC5
+    // character must start from the same rest pose as the classic characters. Every joint Greta animates is turned
+    // so that the direction towards its next joint(s) matches the reference (see RestPoseReference).
     private static float aim(Transform bone, Vector3 from, Vector3 to)
     {
         float angle = Vector3.Angle(from, to);
@@ -537,50 +525,80 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         return angle;
     }
 
-    private void alignHandsToRestPose()
+    // Turn a bone around 'axis' so that 'current', seen along the axis, points like 'target'.
+    private static float roll(Transform bone, Vector3 axis, Vector3 current, Vector3 target)
     {
-        foreach (string side in new[] { "Left", "Right" })
+        float angle = Vector3.SignedAngle(Vector3.ProjectOnPlane(current, axis), Vector3.ProjectOnPlane(target, axis), axis);
+        bone.rotation = Quaternion.AngleAxis(angle, axis) * bone.rotation;
+        return angle;
+    }
+
+    private void alignToReferenceRestPose()
+    {
+        Dictionary<string, Vector3> reference = RestPoseReference.Load(RestPoseReference.FilePath);
+        if (reference.Count == 0 || boneNameMapping == null)
         {
-            bool right = side == "Right";
-            Transform arm = getBone(side + "Arm");
-            Transform foreArm = getBone(side + "ForeArm");
-            Transform hand = getBone(side + "Hand");
-            Transform index = getBone(side + "HandIndex1");
-            Transform middle = getBone(side + "HandMiddle1");
-            Transform pinky = getBone(side + "HandPinky1");
-            if (arm == null || foreArm == null || hand == null || index == null || middle == null || pinky == null)
-                continue;
-
-            // Upper arm and forearm directions.
-            float upper = aim(arm, foreArm.position - arm.position, restDirection(restUpperArm, right));
-            float lower = aim(foreArm, hand.position - foreArm.position, restDirection(restForeArm, right));
-
-            // Twist the whole arm around its long axis so the palm faces the same way as the reference,
-            // which keeps the wrist skinning untwisted.
-            Vector3 axis = (hand.position - arm.position).normalized;
-            Vector3 across = Vector3.ProjectOnPlane(index.position - pinky.position, axis);
-            float twist = Vector3.SignedAngle(across, Vector3.ProjectOnPlane(restDirection(restAcross, right), axis), axis);
-            arm.rotation = Quaternion.AngleAxis(twist, axis) * arm.rotation;
-            aim(foreArm, hand.position - foreArm.position, restDirection(restForeArm, right));
-
-            // Hand: direction, then the remaining roll around it.
-            float wrist = aim(hand, middle.position - hand.position, restDirection(restHand, right));
-            Vector3 along = (middle.position - hand.position).normalized;
-            float roll = Vector3.SignedAngle(Vector3.ProjectOnPlane(index.position - pinky.position, along),
-                                             Vector3.ProjectOnPlane(restDirection(restAcross, right), along), along);
-            hand.rotation = Quaternion.AngleAxis(roll, along) * hand.rotation;
-
-            // Thumb.
-            Transform thumb1 = getBone(side + "HandThumb1");
-            Transform thumb3 = getBone(side + "HandThumb3");
-            float thumb = 0f;
-            if (thumb1 != null && thumb3 != null)
-                thumb = aim(thumb1, thumb3.position - thumb1.position, restDirection(restThumb, right));
-
-            Debug.Log("[CC5 rest pose] " + side + ": upper arm " + upper.ToString("F1") + ", forearm " + lower.ToString("F1")
-                + ", arm twist " + twist.ToString("F1") + ", hand " + wrist.ToString("F1") + ", hand roll " + roll.ToString("F1")
-                + ", thumb " + thumb.ToString("F1") + " deg");
+            Debug.LogWarning("[CC5 rest pose] No reference rest pose (" + RestPoseReference.FilePath + "): gestures may be offset.");
+            return;
         }
+        // Reference direction between two joints, in world space.
+        System.Func<string, string, Vector3> refDir = (a, b) => transform.TransformDirection(reference[b] - reference[a]).normalized;
+        System.Func<string, Vector3> pos = n => getBone(n).position;
+
+        List<RestPoseReference.Segment> segments = RestPoseReference.Segments(boneNameMapping.Keys, getBone, reference);
+        System.Text.StringBuilder report = new System.Text.StringBuilder("[CC5 rest pose] corrections (deg):");
+        foreach (RestPoseReference.Segment seg in segments)
+        {
+            Transform bone = getBone(seg.bone);
+            float angle;
+            if (seg.tip != null)
+            {
+                // Last phalanx: CC5 has no joint after it; take it to continue along its parent's local axis.
+                RestPoseReference.Segment parent = segments.Find(o => System.Array.IndexOf(o.targets, seg.bone) >= 0);
+                if (parent == null) continue;
+                Transform p = getBone(parent.bone);
+                Vector3 localAxis = Quaternion.Inverse(p.rotation) * (bone.position - p.position);
+                angle = aim(bone, bone.rotation * localAxis, refDir(seg.bone, seg.tip));
+            }
+            else if (seg.bone.EndsWith("Hand") && hasBone(seg.bone + "Middle1") && hasBone(seg.bone + "Index1") && hasBone(seg.bone + "Pinky1"))
+            {
+                string h = seg.bone, side = h.Substring(0, h.Length - 4);
+                Vector3 across = refDir(h + "Pinky1", h + "Index1");
+                // Turn the whole arm around its long axis first, so the forearm carries the palm orientation
+                // and the wrist skinning stays untwisted; then fix the forearm and the hand.
+                Transform arm = getBone(side + "Arm"), foreArm = getBone(side + "ForeArm");
+                if (arm != null && foreArm != null)
+                {
+                    roll(arm, (bone.position - arm.position).normalized, pos(h + "Index1") - pos(h + "Pinky1"), across);
+                    aim(foreArm, bone.position - foreArm.position, refDir(side + "ForeArm", h));
+                }
+                angle = aim(bone, pos(h + "Middle1") - bone.position, refDir(h, h + "Middle1"));
+                angle += Mathf.Abs(roll(bone, (pos(h + "Middle1") - bone.position).normalized, pos(h + "Index1") - pos(h + "Pinky1"), across));
+            }
+            else if (seg.targets.Length == 1)
+            {
+                angle = aim(bone, pos(seg.targets[0]) - bone.position, refDir(seg.bone, seg.targets[0]));
+            }
+            else
+            {
+                // Several joints below (chest: neck and clavicles, head: eyes): average direction, then the roll
+                // given by the two joints furthest apart.
+                Vector3 current = Vector3.zero, target = Vector3.zero;
+                foreach (string t in seg.targets)
+                {
+                    current += (pos(t) - bone.position).normalized;
+                    target += refDir(seg.bone, t);
+                }
+                angle = aim(bone, current, target);
+                string a = seg.targets[0], b = seg.targets[1];
+                foreach (string x in seg.targets)
+                    foreach (string y in seg.targets)
+                        if ((pos(x) - pos(y)).sqrMagnitude > (pos(a) - pos(b)).sqrMagnitude) { a = x; b = y; }
+                angle += Mathf.Abs(roll(bone, target.normalized, pos(b) - pos(a), refDir(a, b)));
+            }
+            report.Append(" ").Append(seg.bone).Append(" ").Append(angle.ToString("F0"));
+        }
+        Debug.Log(report.ToString());
     }
 
     private void setupBapMapper()
