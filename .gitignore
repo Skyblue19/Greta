@@ -78,3 +78,6 @@ crashlytics-build.properties
 # Licensed Character Creator 5 models (never commit)
 /[Aa]ssets/CharacterCreator5BlendshapesModels/
 /[Aa]ssets/CharacterCreator5BlendshapesModels.meta
+
+# Unity 6 solution file
+*.slnx

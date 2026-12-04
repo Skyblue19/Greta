@@ -12,11 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b2686e09ec7aef44bad2843e4416f057, type: 3}
   m_Name: Skin_DiffusionProfile
   m_EditorClassIdentifier: 
-  m_Version: 1
+  m_Version: 2
   profile:
-    scatteringDistance: {r: 1.9766746, g: 0.84862465, b: 0.5278031, a: 1}
+    scatteringDistance: {r: 0.7490196, g: 0.3215686, b: 0.19999999, a: 1}
+    scatteringDistanceMultiplier: 2.639016
     transmissionTint: {r: 0.75686276, g: 0.32156864, b: 0.2, a: 1}
     texturingMode: 0
+    smoothnessMultipliers: {x: 1, y: 1}
+    lobeMix: 0.5
+    diffuseShadingPower: 1
+    borderAttenuationColor: {r: 0, g: 0, b: 0, a: 0}
     transmissionMode: 0
     thicknessRemap: {x: 0, y: 25}
     worldScale: 1

@@ -97,7 +97,7 @@ public class GretaCharacterAnimator : MonoBehaviour
             for (int i = 0; i < transform.childCount; i++)
             {
                 Transform t = transform.GetChild(i);
-                if (t.gameObject.active)
+                if (t.gameObject.activeInHierarchy)
                 {
                     _characterMesh = t.gameObject;
                     break;
