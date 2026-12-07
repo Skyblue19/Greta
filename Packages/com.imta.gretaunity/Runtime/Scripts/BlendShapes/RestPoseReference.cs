@@ -12,13 +12,21 @@ using UnityEngine;
 // pose as the classic (Autodesk) characters, or the difference shows in every gesture.
 //
 // The reference is the position of every joint of Camille at rest, in her root space, saved in
-// StreamingAssets/GretaReferenceRestPose.txt. At startup each CC5 joint is turned so that the direction towards
+// the package's Resources/GretaUnity/GretaReferenceRestPose.txt (a project can override it with a file of the
+// same name in its StreamingAssets). At startup each CC5 joint is turned so that the direction towards
 // its next joint(s) matches the reference. Only directions are used, so the character's size does not matter.
 public static class RestPoseReference
 {
     public const string FileName = "GretaReferenceRestPose.txt";
 
+    // Where Save writes by default: the project's StreamingAssets, which overrides the package's file.
     public static string FilePath { get { return Path.Combine(Application.streamingAssetsPath, FileName); } }
+
+    // The reference used at runtime (see BlendShapes.ConfigFileReaders.LoadText for the lookup order).
+    public static Dictionary<string, Vector3> LoadDefault()
+    {
+        return Parse(BlendShapes.ConfigFileReaders.LoadText(Path.GetFileNameWithoutExtension(FileName)));
+    }
 
     // Joints left to their own rest orientation:
     // - Trunk (hips, spine, neck, head, clavicles): CC5 and Autodesk place these joints differently along the body,
@@ -62,9 +70,14 @@ public static class RestPoseReference
 
     public static Dictionary<string, Vector3> Load(string path)
     {
+        return File.Exists(path) ? Parse(File.ReadAllText(path)) : new Dictionary<string, Vector3>();
+    }
+
+    public static Dictionary<string, Vector3> Parse(string text)
+    {
         Dictionary<string, Vector3> joints = new Dictionary<string, Vector3>();
-        if (!File.Exists(path)) return joints;
-        foreach (string line in File.ReadAllLines(path))
+        if (text == null) return joints;
+        foreach (string line in text.Replace("\r", "").Split('\n'))
         {
             if (line.StartsWith("#")) continue;
             string[] f = line.Split(' ');

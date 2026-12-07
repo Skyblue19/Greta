@@ -1,0 +1,11 @@
+{
+  "name": "com.imta.gretaunity",
+  "displayName": "GretaUnity",
+  "version": "1.0.0",
+  "unity": "6000.6",
+  "description": "Unity side of the Greta virtual agent platform: Thrift connection to Greta (FAP, BAP, audio, environment), character animators for classic (Autodesk) and Character Creator 5 blendshape characters, and the classic Greta characters.",
+  "author": { "name": "IMT Atlantique" },
+  "dependencies": {
+    "com.unity.render-pipelines.high-definition": "17.6.0"
+  }
+}

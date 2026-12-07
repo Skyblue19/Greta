@@ -93,7 +93,7 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 0}
+  m_LightingDataAsset: {fileID: 112000000, guid: 280e75fb3c2cb9c4e95a07a3f3f3d4c4, type: 2}
   m_LightingSettings: {fileID: 0}
 --- !u!196 &4
 NavMeshSettings:
@@ -251,9 +251,10 @@ MonoBehaviour:
   animationIDold: noIdea
   thriftConsumerOpened: 0
   _characterMesh: {fileID: 0}
-  boneMappingProfile: {fileID: 102900000, guid: fe1668dc9daf36146aa73830b5badf37, type: 3}
-  blendShapeProfile: {fileID: 102900000, guid: 14a7c7a6338847741b5559043041f420, type: 3}
+  boneMappingProfile: {fileID: 4900000, guid: fe1668dc9daf36146aa73830b5badf37, type: 3}
+  blendShapeProfile: {fileID: 4900000, guid: 14a7c7a6338847741b5559043041f420, type: 3}
   CC5Model: 1
+  bapMirror: {fileID: 0}
 --- !u!1 &80245292
 GameObject:
   m_ObjectHideFlags: 0
@@ -2687,6 +2688,55 @@ Transform:
   - {fileID: 1914548411}
   - {fileID: 1768202176}
   m_Father: {fileID: 1015238933}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &478126077
+GameObject:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 478126079}
+  - component: {fileID: 478126078}
+  m_Layer: 0
+  m_Name: StaticLightingSky
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &478126078
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 478126077}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 441482e8936e35048a1dffac814e3ef8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.HighDefinition.Runtime::UnityEngine.Rendering.HighDefinition.StaticLightingSky
+  m_Profile: {fileID: 0}
+  m_StaticLightingSkyUniqueID: 0
+  m_StaticLightingCloudsUniqueID: 0
+  m_StaticLightingVolumetricClouds: 0
+  bounces: 1
+--- !u!4 &478126079
+Transform:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 478126077}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &480414956
 GameObject:
@@ -16405,3 +16455,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 987355342}
   - {fileID: 1956722581}
+  - {fileID: 478126079}

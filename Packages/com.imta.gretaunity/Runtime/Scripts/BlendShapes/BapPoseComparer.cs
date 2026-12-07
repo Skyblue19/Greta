@@ -32,7 +32,7 @@ public class BapPoseComparer : MonoBehaviour
     public void Init()
     {
         if (cc5 == null || reference == null) return;
-        Dictionary<string, Vector3> joints = RestPoseReference.Load(RestPoseReference.FilePath);
+        Dictionary<string, Vector3> joints = RestPoseReference.LoadDefault();
         pairs = new List<KeyValuePair<string, string>>();
         foreach (RestPoseReference.Segment s in RestPoseReference.Segments(cc5.GretaBoneNames, cc5.getBone, joints))
             foreach (string t in s.targets)

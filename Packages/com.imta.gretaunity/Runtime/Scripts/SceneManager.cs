@@ -80,7 +80,7 @@ public class SceneManager : MonoBehaviour
         else
             globalTime = 0;
 
-        if (Input.GetKey(KeyCode.Tab))
+        if (GretaInput.GetKeyDown(KeyCode.Tab))
             showPanel = !showPanel;
     }
 

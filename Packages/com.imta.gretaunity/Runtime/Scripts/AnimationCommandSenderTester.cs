@@ -17,7 +17,7 @@ public class AnimationCommandSenderTester : MonoBehaviour {
     void Update ()
     {
         
-        if (Input.GetKeyUp(keyboardTrigger) && animationID != null && animationID.Trim().Length > 0)
+        if (GretaInput.GetKeyUp(keyboardTrigger) && animationID != null && animationID.Trim().Length > 0)
         {
             _charAnimScript.PlayAgentAnimation(animationID);
         }

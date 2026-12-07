@@ -18,7 +18,8 @@ namespace thrift.services
 		private String host;
 		private int port;
 		private ConnectionListener connectionListener;
-		Thread starterTh;
+		// Thread retrying the connection; set to null to end the retries (see stop).
+		volatile Thread starterTh;
 		private bool onConnection;
 		/*
      * = isStarted for Servers
@@ -142,6 +143,22 @@ namespace thrift.services
 					onConnection = false;
 				}
 			}
+		}
+
+		// Ends the connection for good: stops the retry thread started by startConnection, then closes the connection.
+		// Call it when the scene stops (OnApplicationQuit, OnDestroy). stopConnector alone leaves the retry thread running,
+		// which keeps trying to reach Greta in edit mode when "Enter Play Mode Options" skip the domain reload.
+		public void stop ()
+		{
+			starterTh = null;
+			if (onConnection || connected) {
+				try {
+					stopConnector ();
+				} catch (Exception ex) {
+					Debug.LogWarning ("Stopping " + GetType ().Name + ": " + ex.Message);
+				}
+			}
+			onConnection = false;
 		}
 
 		public abstract void startConnector ();

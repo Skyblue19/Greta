@@ -34,4 +34,9 @@ public class ThriftSender : MonoBehaviour
             cpt++;
         }
     }
+
+    void OnApplicationQuit()
+    {
+        if (sender != null) sender.stop();
+    }
 }

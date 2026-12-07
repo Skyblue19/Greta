@@ -302,26 +302,11 @@ public class GretaCharacterAnimator : MonoBehaviour
 
     public void OnApplicationQuit()
     {
-        // close THRIFT consumer if it's used
-        if (SceneManager.isThrift)
-        {
-            if (fapReceiver.isConnected())
-            {
-                fapReceiver.stopConnector();
-            }
-            if (bapReceiver.isConnected())
-            {
-                bapReceiver.stopConnector();
-            }
-            if (audioReceiver.isConnected())
-            {
-                audioReceiver.stopConnector();
-            }
-            if (commandSender.isConnected())
-            {
-                commandSender.stopConnector();
-            }
-        }
+        // Stop every Thrift connection, including the ones still trying to reach Greta.
+        if (fapReceiver != null) fapReceiver.stop();
+        if (bapReceiver != null) bapReceiver.stop();
+        if (audioReceiver != null) audioReceiver.stop();
+        if (commandSender != null) commandSender.stop();
     }
 
     public void PlayAgentAnimation(string animationID, InterpersonalAttitude attitude = null)

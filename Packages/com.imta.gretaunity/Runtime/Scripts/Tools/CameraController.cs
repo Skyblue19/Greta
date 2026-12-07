@@ -28,10 +28,10 @@ public class CameraController : MonoBehaviour
     public void Update()
     {
         // rotation
-        if (Input.GetMouseButton(0))
+        if (GretaInput.GetMouseButton(0))
         {
-            float xx = Input.GetAxis("Mouse X") * xSpeed * 0.02f;
-            float yy = Input.GetAxis("Mouse Y") * ySpeed * 0.02f;
+            float xx = GretaInput.MouseX * xSpeed * 0.02f;
+            float yy = GretaInput.MouseY * ySpeed * 0.02f;
             if ((xx != 0) || (yy != 0))
             {
                 x = Camera.main.transform.eulerAngles.y + xx;
@@ -44,18 +44,18 @@ public class CameraController : MonoBehaviour
             }
         }
 
-        if (Input.GetMouseButton(1))
+        if (GretaInput.GetMouseButton(1))
         {
             Vector3 posi = Camera.main.transform.position;
             Quaternion tmp = Quaternion.Inverse(Camera.main.transform.rotation) * originalRotation;
             posi = tmp * posi;
             target = tmp * target;
 
-            posi.x += Input.GetAxis("Mouse X") / sensitivityX;
-            posi.y -= Input.GetAxis("Mouse Y") / sensitivityX;
+            posi.x += GretaInput.MouseX / sensitivityX;
+            posi.y -= GretaInput.MouseY / sensitivityX;
 
-            target.x += Input.GetAxis("Mouse X") / sensitivityX;
-            target.y -= Input.GetAxis("Mouse Y") / sensitivityY;
+            target.x += GretaInput.MouseX / sensitivityX;
+            target.y -= GretaInput.MouseY / sensitivityY;
 
             posi = Quaternion.Inverse(tmp) * posi;
             target = Quaternion.Inverse(tmp) * target;
@@ -65,7 +65,7 @@ public class CameraController : MonoBehaviour
 
         // zoom
 
-        float zMouse = Input.GetAxis("Mouse ScrollWheel") * 1.0F;
+        float zMouse = GretaInput.MouseScrollWheel * 1.0F;
         if (zMouse != 0)
         {
             z = z + zMouse;

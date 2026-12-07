@@ -32,7 +32,7 @@ public class ThriftReceiver : MonoBehaviour
 
     void OnApplicationQuit()
     {
-        apReceiver.stopConnector();
+        apReceiver.stop();
     }
 
 }

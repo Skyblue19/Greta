@@ -92,8 +92,13 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
         // Temporary : fixes float errors format when communicating with greta (. vs ,)
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
 
-        blendshapeMapping = ConfigFileReaders.FileReader(Application.streamingAssetsPath + "/" + blendShapeProfile.name + ".ini");
-        boneNameMapping = ConfigFileReaders.BoneMappingReader(Application.streamingAssetsPath + "/" + boneMappingProfile.name + ".ini");
+        // Mapping files: see ConfigFileReaders.LoadText for where they are looked up.
+        string blendShapeText = ConfigFileReaders.LoadText(blendShapeProfile != null ? blendShapeProfile.name : "CC5BlendshapesMapping", blendShapeProfile);
+        string boneText = ConfigFileReaders.LoadText(boneMappingProfile != null ? boneMappingProfile.name : "CC5BoneMapping", boneMappingProfile);
+        if (blendShapeText == null || boneText == null)
+            Debug.LogError("[GretaUnity] Blendshape or bone mapping file not found for " + name);
+        blendshapeMapping = ConfigFileReaders.BlendshapeMapping(blendShapeText);
+        boneNameMapping = ConfigFileReaders.BoneMapping(boneText);
 
         InitCharacterMesh();
 
@@ -373,25 +378,11 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
 
     public void OnApplicationQuit()
     {
-        if (SceneManager.isThrift)
-        {
-            if (fapReceiver.isConnected())
-            {
-                fapReceiver.stopConnector();
-            }
-            if (bapReceiver.isConnected())
-            {
-                bapReceiver.stopConnector();
-            }
-            if (audioReceiver.isConnected())
-            {
-                audioReceiver.stopConnector();
-            }
-            if (commandSender.isConnected())
-            {
-                commandSender.stopConnector();
-            }
-        }
+        // Stop every Thrift connection, including the ones still trying to reach Greta.
+        if (fapReceiver != null) fapReceiver.stop();
+        if (bapReceiver != null) bapReceiver.stop();
+        if (audioReceiver != null) audioReceiver.stop();
+        if (commandSender != null) commandSender.stop();
     }
 
     public void PlayAgentAnimation(string animationID, InterpersonalAttitude attitude = null)
@@ -535,10 +526,10 @@ public class BlendShapeGretaCharacterAnimator : MonoBehaviour
 
     private void alignToReferenceRestPose()
     {
-        Dictionary<string, Vector3> reference = RestPoseReference.Load(RestPoseReference.FilePath);
+        Dictionary<string, Vector3> reference = RestPoseReference.LoadDefault();
         if (reference.Count == 0 || boneNameMapping == null)
         {
-            Debug.LogWarning("[CC5 rest pose] No reference rest pose (" + RestPoseReference.FilePath + "): gestures may be offset.");
+            Debug.LogWarning("[CC5 rest pose] No reference rest pose (" + RestPoseReference.FileName + "): gestures may be offset.");
             return;
         }
         // Reference direction between two joints, in world space.
